@@ -219,7 +219,7 @@ async function preloadImageSizes(ctx, nodes) {
   const walk = async (n) => {
     for (const f of Array.isArray(n.fill) ? n.fill : [n.fill]) {
       if (f && f.type === "image" && f.transform && !ctx.imageSizes[f.url] && ctx.assets && ctx.assets[f.url]) {
-        ctx.imageSizes[f.url] = await figma.createImage(ctx.assets[f.url]).getSizeAsync();
+        try { ctx.imageSizes[f.url] = await figma.createImage(ctx.assets[f.url]).getSizeAsync(); } catch (e) {} // imageHash reports it
       }
     }
     for (const c of n.children || []) await walk(c);
@@ -231,7 +231,9 @@ function imageHash(ctx, url) {
   if (ctx.imageHashes[url]) return ctx.imageHashes[url];
   const bytes = ctx.assets && ctx.assets[url];
   if (!bytes) { ctx.missingImages.add(url); return null; }
-  const h = figma.createImage(bytes).hash;
+  // createImage throws on images over 4096 px or in a format it can't read: show a placeholder, not a failed import
+  let h;
+  try { h = figma.createImage(bytes).hash; } catch (e) { ctx.missingImages.add(url); return null; }
   ctx.imageHashes[url] = h;
   return h;
 }
